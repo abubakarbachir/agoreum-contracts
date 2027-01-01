@@ -1,0 +1,27 @@
+# The same compiler settings as the deployed build. Change one and check_deployed.py says so.
+[profile.default]
+src = "src"
+test = "test"
+out = "out"
+libs = ["lib"]
+solc_version = "0.8.36"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 10_000
+via_ir = false
+bytecode_hash = "none"
+cbor_metadata = false
+remappings = [
+    "forge-std/=lib/forge-std/src/",
+    "@openzeppelin/contracts/=lib/openzeppelin-contracts/contracts/",
+]
+
+[profile.default.fuzz]
+runs = 2_000
+max_test_rejects = 100_000
+
+[profile.default.invariant]
+runs = 512
+depth = 64
+fail_on_revert = false
+shrink_run_limit = 5_000

@@ -1,0 +1,60 @@
+name: Proof
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      X402_FORK_RPC_URL: https://mainnet.base.org
+      BASE_MAINNET_RPC_URL: https://mainnet.base.org
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.7.1
+      - name: Build
+        run: forge build
+      - name: This source is what runs on Base
+        run: python3 check_deployed.py
+      - name: Tests that need no chain
+        run: forge test --no-match-path "test/*.fork.t.sol"
+      - name: Tests against a fork of Base
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          forge test --match-path "test/*.fork.t.sol" | tee fork.txt
+          # An endpoint that does not answer skips these tests, and a skipped test proves nothing.
+          if grep -q "\[SKIP" fork.txt; then echo "::error::fork tests were skipped"; exit 1; fi
+  every-input:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: recursive
+          persist-credentials: false
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1
+        with:
+          version: v1.7.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install halmos==0.3.3
+      - name: Halmos
+        run: |
+          set -o pipefail
+          forge build --ast
+          halmos --contract EscrowV2SpendingHalmos --solver-timeout-assertion 0 | tee halmos.txt
+          for name in $(grep -ho 'function check_[A-Za-z0-9_]*' test/halmos/*.sol | sed 's/function //'); do
+            sed 's/\x1b\[[0-9;]*m//g' halmos.txt | grep -q "\[PASS\] $name" || { echo "::error::$name did not pass"; exit 1; }
+          done
