@@ -25,3 +25,11 @@ runs = 512
 depth = 64
 fail_on_revert = false
 shrink_run_limit = 5_000
+
+# A longer run: FOUNDRY_PROFILE=deep forge test
+[profile.deep.fuzz]
+runs = 50_000
+
+[profile.deep.invariant]
+runs = 2_000
+depth = 128
