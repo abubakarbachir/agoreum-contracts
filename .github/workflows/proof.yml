@@ -32,6 +32,9 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           set -o pipefail
+          # The public endpoint is many machines, and not all know the newest block yet.
+          export FORK_BLOCK_NUMBER=$(( $(cast block-number --rpc-url "$X402_FORK_RPC_URL") - 60 ))
+          echo "Base at block $FORK_BLOCK_NUMBER"
           forge test --match-path "test/*.fork.t.sol" | tee fork.txt
           # An endpoint that does not answer skips these tests, and a skipped test proves nothing.
           if grep -q "\[SKIP" fork.txt; then echo "::error::fork tests were skipped"; exit 1; fi
